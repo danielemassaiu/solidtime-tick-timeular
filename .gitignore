@@ -1,0 +1,5 @@
+.build/
+.toolchain/
+dist/
+.DS_Store
+*.sqlite*
