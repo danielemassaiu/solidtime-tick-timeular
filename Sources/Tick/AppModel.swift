@@ -25,6 +25,7 @@ final class AppModel {
 
     @ObservationIgnored private var engine: SyncEngine?
     @ObservationIgnored private var backoff = Backoff()
+    @ObservationIgnored private var pendingFlip: Task<Void, Never>?
     @ObservationIgnored private var retryTask: Task<Void, Never>?
     @ObservationIgnored private var lastCatalogRefresh = Date.distantPast
     @ObservationIgnored private let monitor = NWPathMonitor()
@@ -124,20 +125,32 @@ final class AppModel {
     // MARK: - Timer actions
 
     /// The timer starts right away; the prompt only adds the note afterwards.
-    func startFromMenu(projectId: String) {
-        guard let entry = timer.start(projectId: projectId) else { return }
+    func startFromMenu(projectId: String, at date: Date = Date()) {
+        guard let entry = timer.start(projectId: projectId, at: date) else { return }
         askForNote(entry, title: "What are you doing?")
     }
 
-    /// The Timeular was flipped: do what that side is set to.
+    /// The Timeular was flipped. Acts only once it has stayed on that side for the settle delay,
+    /// so spinning it through several sides does nothing. The change is dated to the flip itself.
     func trackerFlipped(to side: Int) {
+        pendingFlip?.cancel()
+        let flippedAt = Date()
+        let delay = settings.flipDelay
+        guard delay > 0 else { return applyFlip(side, at: flippedAt) }
+        pendingFlip = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(delay))
+            if !Task.isCancelled { self?.applyFlip(side, at: flippedAt) }
+        }
+    }
+
+    private func applyFlip(_ side: Int, at date: Date) {
         let decision = settings.sideMap.decision(
             forSide: side, runningProjectId: timer.running?.projectId, isRunning: timer.running != nil,
             knownProjects: Set(projects.filter { !$0.isArchived }.map(\.id)))
         switch decision {
         case .ignore: break
-        case .stop: timer.stop()
-        case .start(let id): startFromMenu(projectId: id)
+        case .stop: timer.stop(at: date)
+        case .start(let id): startFromMenu(projectId: id, at: date)
         }
     }
 
@@ -288,6 +301,12 @@ struct Settings {
     var sideMap: SideMap {
         get { defaults.data(forKey: "sideMap").flatMap { try? JSONDecoder().decode(SideMap.self, from: $0) } ?? SideMap() }
         nonmutating set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "sideMap") }
+    }
+
+    /// Seconds the Timeular must rest on a side before it counts. 0 acts immediately.
+    var flipDelay: Int {
+        get { defaults.object(forKey: "flipDelay") as? Int ?? 2 }
+        nonmutating set { defaults.set(newValue, forKey: "flipDelay") }
     }
 
     var idlePrompt: Bool {

@@ -36,6 +36,7 @@ struct SettingsView: View {
     @State private var busy = false
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var idlePrompt = true
+    @State private var flipDelay = 2
     /// Bumped when a side changes, because the map lives in UserDefaults, not in view state.
     @State private var sideMapVersion = 0
 
@@ -79,7 +80,11 @@ struct SettingsView: View {
                         ForEach(model.projects.filter { !$0.isArchived }) { Text($0.name).tag("p:" + $0.id) }
                     }
                 }
-                Text("Standing the tracker upright always stops the timer. Flip it to see which side is which; the active side is marked.")
+                Stepper(value: $flipDelay, in: 0...10) {
+                    LabeledContent("Wait before acting", value: flipDelay == 0 ? "No wait" : "\(flipDelay) s")
+                }
+                .onChange(of: flipDelay) { _, seconds in model.settings.flipDelay = seconds }
+                Text("The tracker must stay on a side for the wait before anything happens, so spinning it does nothing; the entry is still dated to the flip. Standing it upright always stops the timer. The side that is up is marked.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Behaviour") {
@@ -98,6 +103,7 @@ struct SettingsView: View {
             token = TokenStore().read() ?? ""
             memberId = model.settings.account?.memberId ?? ""
             idlePrompt = model.settings.idlePrompt
+            flipDelay = model.settings.flipDelay
         }
     }
 

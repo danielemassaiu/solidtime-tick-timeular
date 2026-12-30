@@ -95,6 +95,7 @@ Flip the tracker to see which side is which: the side that is up is marked **◀
 
 **Behaviour.**
 
+- **Settle delay.** A flip only counts once the tracker has stayed on that side for the delay set under **Wait before acting** (default 2 seconds, 0 to 10; 0 acts immediately). Spinning the cube through several sides therefore starts nothing, and only the side it settles on does. The timer is still dated to the moment of the flip, so the delay costs no tracked time. The delay applies to the upright stop too.
 - The side the tracker rests on when it connects is only noted, not acted on, so connecting never starts or stops a timer.
 - A flip is only acted on while Tick is running and the tracker is connected. It is not replayed afterwards.
 - Tick reconnects by itself after sleep, a Bluetooth reset or the tracker going out of range. A sleeping tracker reconnects when you flip it. Tick never forgets the pairing on its own; **Forget** removes it.
